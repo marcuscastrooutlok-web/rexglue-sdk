@@ -95,6 +95,73 @@ struct WriterFixture {
   fs::path outputDir() const { return root / "generated"; }
 };
 
+// Branch at kBaseAddress targets the second instruction of the function
+// beginning at kBaseAddress + 4. The target is deliberately not a function entry.
+std::vector<uint8_t> MakeInteriorBranchBinary(uint32_t branchInstruction) {
+  std::vector<uint8_t> data;
+  auto appendBigEndian = [&data](uint32_t word) {
+    data.push_back(static_cast<uint8_t>(word >> 24));
+    data.push_back(static_cast<uint8_t>(word >> 16));
+    data.push_back(static_cast<uint8_t>(word >> 8));
+    data.push_back(static_cast<uint8_t>(word));
+  };
+  appendBigEndian(branchInstruction);
+  appendBigEndian(0x4E800020);  // blr: entry of the second function
+  appendBigEndian(0x4E800020);  // blr: interior branch destination
+  return data;
+}
+
+/// Two functions: a one-instruction brancher and an 8-byte target function.
+/// The branch destination is target-function-base + 4, not its entry point.
+struct InteriorBranchFixture {
+  fs::path root;
+  std::vector<uint8_t> data;
+  TestModule module;
+  std::optional<CodegenContext> ctx;
+
+  explicit InteriorBranchFixture(std::string_view name, uint32_t branchInstruction)
+      : root(fs::temp_directory_path() / "rexglue_writer_test" / fs::path(name)),
+        data(MakeInteriorBranchBinary(branchInstruction)) {
+    fs::remove_all(root);
+    fs::create_directories(root);
+    module.Load(kBaseAddress, data.data(), data.size());
+
+    RecompilerConfig config;
+    config.projectName = "branchtest";
+    config.outDirectoryPath = "generated";
+    ctx.emplace(CodegenContext::Create(BinaryView::fromModule(module), std::move(config)));
+    ctx->setConfigDir(root);
+    ctx->analysisState().format = "xex";
+    ctx->analysisState().loadAddress = kBaseAddress;
+    ctx->analysisState().entryPoint = kBaseAddress;
+    ctx->analysisState().imageSize = static_cast<uint32_t>(data.size());
+
+    auto* brancher = ctx->graph.addFunction(kBaseAddress, 4, FunctionAuthority::DISCOVERED, true);
+    REQUIRE(brancher != nullptr);
+    brancher->discover({{kBaseAddress, 4}}, {}, {});
+    brancher->seal();
+
+    auto* target = ctx->graph.addFunction(kBaseAddress + 4, 8, FunctionAuthority::DISCOVERED, true);
+    REQUIRE(target != nullptr);
+    target->discover({{kBaseAddress + 4, 8}}, {}, {});
+    target->seal();
+  }
+
+  ~InteriorBranchFixture() {
+    std::error_code ec;
+    fs::remove_all(root, ec);
+  }
+
+  std::string emittedCpp() const {
+    std::string result;
+    for (const auto& entry : fs::directory_iterator(root / "generated")) {
+      if (entry.path().extension() == ".cpp")
+        result += ReadAll(entry.path());
+    }
+    return result;
+  }
+};
+
 }  // namespace
 
 TEST_CASE("Second write with unchanged inputs writes nothing", "[codegen_writer]") {
@@ -251,4 +318,26 @@ TEST_CASE("Every name a recomp file calls is declared in its header", "[codegen_
       CHECK(declared.contains(called));
     }
   }
+}
+
+
+TEST_CASE("Unconditional branch to another function's interior is currently unresolved", "[codegen_writer][ppc_branch]") {
+  // b +8: from 0x82000000 to 0x82000008, the second instruction of
+  // the function whose entry is 0x82000004. LK=0, so this is not a call.
+  InteriorBranchFixture fx("interior_b", 0x48000008);
+  CodegenWriter writer(*fx.ctx);
+  REQUIRE(writer.write(true));
+
+  const auto cpp = fx.emittedCpp();
+  CHECK(cpp.find("Unresolved call from 0x82000000 to 0x82000008") != std::string::npos);
+}
+
+TEST_CASE("Conditional branch to another function's interior is currently unresolved", "[codegen_writer][ppc_branch]") {
+  // beq +8: same interior destination, conditional on CR0.EQ, with LK=0.
+  InteriorBranchFixture fx("interior_bc", 0x40820008);
+  CodegenWriter writer(*fx.ctx);
+  REQUIRE(writer.write(true));
+
+  const auto cpp = fx.emittedCpp();
+  CHECK(cpp.find("Unresolved branch from 0x82000000 to 0x82000008") != std::string::npos);
 }
