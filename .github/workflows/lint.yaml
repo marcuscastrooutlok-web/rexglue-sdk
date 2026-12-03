@@ -1,6 +1,9 @@
 name: Lint & Format Check
 
-on: [pull_request, push]
+on:
+  workflow_dispatch:
+  pull_request:
+  push:
 
 jobs:
   format-check:
@@ -32,4 +35,3 @@ jobs:
 
       - name: Run script tests
         run: python -m pytest scripts/tests -v
-
