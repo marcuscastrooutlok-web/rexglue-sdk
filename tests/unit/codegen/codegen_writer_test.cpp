@@ -27,6 +27,7 @@
 #include <rex/codegen/codegen_context.h>
 #include <rex/codegen/codegen_writer.h>
 #include <rex/codegen/test_support.h>
+#include <rex/codegen/ppc/branch_transfer.h>
 
 namespace fs = std::filesystem;
 using namespace rex::codegen;
@@ -340,4 +341,39 @@ TEST_CASE("Conditional branch to another function's interior is currently unreso
 
   const auto cpp = fx.emittedCpp();
   CHECK(cpp.find("Unresolved branch from 0x82000000 to 0x82000008") != std::string::npos);
+}
+
+
+TEST_CASE("PPC branch transfer model preserves b and bc semantics", "[ppc_branch][branch_transfer]") {
+  using rex::codegen::ppc::EvaluateBranchTransfer;
+
+  SECTION("b with LK=0 transfers to the interior PC without changing LR") {
+    constexpr uint32_t cia = 0x82000000;
+    constexpr uint32_t interiorTarget = 0x82000008;
+    constexpr auto transfer = EvaluateBranchTransfer(cia, interiorTarget, false, false, true);
+    CHECK(transfer.nextPc == interiorTarget);
+    CHECK_FALSE(transfer.writesLr);
+  }
+
+  SECTION("untaken bc with LK=0 continues at CIA+4 and preserves LR") {
+    constexpr uint32_t cia = 0x82000000;
+    constexpr auto transfer = EvaluateBranchTransfer(cia, 0x82000008, false, true, false);
+    CHECK(transfer.nextPc == cia + 4);
+    CHECK_FALSE(transfer.writesLr);
+  }
+
+  SECTION("taken bc with LK=0 transfers to the interior PC") {
+    constexpr uint32_t target = 0x82000008;
+    constexpr auto transfer = EvaluateBranchTransfer(0x82000000, target, false, true, true);
+    CHECK(transfer.nextPc == target);
+    CHECK_FALSE(transfer.writesLr);
+  }
+
+  SECTION("bc with LK=1 updates LR even when the condition is not taken") {
+    constexpr uint32_t cia = 0x82000000;
+    constexpr auto transfer = EvaluateBranchTransfer(cia, 0x82000008, true, true, false);
+    CHECK(transfer.nextPc == cia + 4);
+    CHECK(transfer.writesLr);
+    CHECK(transfer.lrValue == cia + 4);
+  }
 }
