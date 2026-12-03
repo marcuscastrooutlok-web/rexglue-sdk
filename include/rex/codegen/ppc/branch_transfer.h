@@ -25,10 +25,14 @@ struct BranchTransfer {
 /// untaken branch continues at CIA+4; a taken branch transfers to target.
 /// Arithmetic intentionally uses uint32_t PPC address wraparound.
 constexpr BranchTransfer EvaluateBranchTransfer(
-    uint32_t cia, uint32_t target, bool link, bool conditional, bool conditionTaken) {
+                                                uint32_t cia, uint32_t target, bool link,
+                                                bool conditional, bool conditionTaken) {
   const uint32_t fallthrough = cia + 4;
-  return {conditional && !conditionTaken ? fallthrough : target, link,
-          link ? fallthrough : 0};
+  BranchTransfer result;
+  result.nextPc = conditional && !conditionTaken ? fallthrough : target;
+  result.writesLr = link;
+  result.lrValue = link ? fallthrough : 0;
+  return result;
 }
 
 }  // namespace rex::codegen::ppc
