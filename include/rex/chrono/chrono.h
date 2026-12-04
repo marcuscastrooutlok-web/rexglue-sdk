@@ -77,8 +77,8 @@ struct NtSystemClock {
   static constexpr std::chrono::sys_time<hundrednanoseconds> to_sys(const time_point& tp)
     requires(domain_ == Domain::Host)
   {
-    auto since_unix_epoch = tp.time_since_epoch() +
-                            std::chrono::duration_cast<hundrednanoseconds>(unix_epoch_delta());
+    auto since_unix_epoch =
+        tp.time_since_epoch() + std::chrono::duration_cast<hundrednanoseconds>(unix_epoch_delta());
     return std::chrono::sys_time<hundrednanoseconds>{since_unix_epoch};
   }
 
