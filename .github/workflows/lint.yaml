@@ -24,11 +24,6 @@ jobs:
           python -m pip install -r scripts/requirements-dev.txt
           clang-format --version
 
-      - name: Preview clang-format changes for touched files
-        run: |
-          clang-format -i include/rex/codegen/ppc/branch_transfer.h include/rex/chrono/chrono.h
-          git diff -- include/rex/codegen/ppc/branch_transfer.h include/rex/chrono/chrono.h
-
       - name: Check C/C++ formatting
         run: |
           find include src tests \
