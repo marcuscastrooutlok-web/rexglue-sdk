@@ -72,25 +72,24 @@ struct NtSystemClock {
 
   // To convert XSystemClock to sys, do clock_cast<WinSystemTime>(tp) first
   // Only available for Host domain (Guest time must be converted via clock_cast)
-  static constexpr std::chrono::system_clock::time_point to_sys(const time_point& tp)
+  // Use a 100 ns sys_time representation so the full NT FILETIME range,
+  // including 1601, remains representable on hosts with nanosecond system_clock.
+  static constexpr std::chrono::sys_time<hundrednanoseconds> to_sys(const time_point& tp)
     requires(domain_ == Domain::Host)
   {
-    using sys_duration = std::chrono::system_clock::duration;
-    using sys_time = std::chrono::system_clock::time_point;
-
-    auto dp = tp;
-    dp += unix_epoch_delta();
-    auto cdp = std::chrono::time_point_cast<sys_duration>(dp);
-    return sys_time{cdp.time_since_epoch()};
+    auto since_unix_epoch = tp.time_since_epoch() +
+                            std::chrono::duration_cast<hundrednanoseconds>(unix_epoch_delta());
+    return std::chrono::sys_time<hundrednanoseconds>{since_unix_epoch};
   }
 
-  static constexpr time_point from_sys(const std::chrono::system_clock::time_point& tp)
+  template <typename Duration>
+  static constexpr time_point from_sys(const std::chrono::sys_time<Duration>& tp)
     requires(domain_ == Domain::Host)
   {
-    auto ctp = std::chrono::time_point_cast<duration>(tp);
-    auto dp = time_point{ctp.time_since_epoch()};
-    dp -= unix_epoch_delta();
-    return dp;
+    auto since_unix_epoch = std::chrono::duration_cast<hundrednanoseconds>(tp.time_since_epoch());
+    auto since_nt_epoch =
+        since_unix_epoch - std::chrono::duration_cast<hundrednanoseconds>(unix_epoch_delta());
+    return time_point{since_nt_epoch};
   }
 
   [[nodiscard]] static time_point now() noexcept {
