@@ -49,8 +49,8 @@ jobs:
           -DREXGLUE_ENABLE_PERF_COUNTERS=OFF
           -DCMAKE_BUILD_TYPE=Release
 
-      - name: Build unit_tests
-        run: cmake --build out/build/linux-amd64 --config Release --target unit_tests --parallel 2
+      - name: Build unit_tests and ppc_tests
+        run: cmake --build out/build/linux-amd64 --config Release --target unit_tests ppc_tests --parallel 2
 
       - name: Run unit tests
         working-directory: out/build/linux-amd64
