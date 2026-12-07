@@ -36,6 +36,7 @@ target_include_directories(unit_tests PRIVATE
 target_link_libraries(unit_tests PRIVATE
     rexcodegen
     rexruntime
+    disasm
     Catch2::Catch2WithMain
 )
 
