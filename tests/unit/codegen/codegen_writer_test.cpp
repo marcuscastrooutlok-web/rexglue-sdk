@@ -24,6 +24,10 @@
 #include <string>
 #include <vector>
 
+#include "codegen/builders/builder_context.h"
+
+#include <ppc.h>
+
 #include <rex/codegen/codegen_context.h>
 #include <rex/codegen/codegen_writer.h>
 #include <rex/codegen/ppc/branch_transfer.h>
@@ -376,5 +380,79 @@ TEST_CASE("PPC branch transfer model preserves b and bc semantics",
     CHECK(transfer.nextPc == cia + 4);
     CHECK(transfer.writesLr);
     CHECK(transfer.lrValue == cia + 4);
+  }
+}
+
+
+TEST_CASE("Builder register accessors honor context-backed register mode",
+          "[codegen][context_backed_registers]") {
+  WriterFixture fx("context_backed_registers", 1);
+
+  auto& config = fx.ctx->Config();
+  config.nonArgumentRegistersAsLocalVariables = true;
+  config.nonVolatileRegistersAsLocalVariables = true;
+  config.crRegistersAsLocalVariables = true;
+  config.ctrAsLocalVariable = true;
+  config.xerAsLocalVariable = true;
+  config.reservedRegisterAsLocalVariable = true;
+
+  const auto* node = fx.ctx->graph.getFunction(kBaseAddress);
+  REQUIRE(node != nullptr);
+
+  ppc_insn insn{};
+  std::string output;
+  RecompilerLocalVariables locals{};
+  CSRState csrState = CSRState::Unknown;
+
+  SECTION("legacy mode keeps configured architectural registers local") {
+    EmitContext emitCtx{fx.ctx->binary(), config, fx.ctx->graph};
+    BuilderContext builder{output, emitCtx, *node, insn, kBaseAddress, nullptr, locals, csrState};
+
+    CHECK(builder.r(14) == "r14");
+    CHECK(builder.f(14) == "f14");
+    CHECK(builder.v(14) == "v14");
+    CHECK(builder.cr(0) == "cr0");
+    CHECK(std::string(builder.ctr()) == "ctr");
+    CHECK(std::string(builder.xer()) == "xer");
+    CHECK(std::string(builder.reserved()) == "reserved");
+
+    CHECK(locals.r[14]);
+    CHECK(locals.f[14]);
+    CHECK(locals.v[14]);
+    CHECK(locals.cr[0]);
+    CHECK(locals.ctr);
+    CHECK(locals.xer);
+    CHECK(locals.reserved);
+  }
+
+  SECTION("context-backed mode keeps architectural registers in PPCContext") {
+    EmitContext emitCtx{fx.ctx->binary(), config, fx.ctx->graph};
+    emitCtx.contextBackedRegisters = true;
+    BuilderContext builder{output, emitCtx, *node, insn, kBaseAddress, nullptr, locals, csrState};
+
+    CHECK(builder.r(14) == "ctx.r14");
+    CHECK(builder.f(14) == "ctx.f14");
+    CHECK(builder.v(14) == "ctx.v14");
+    CHECK(builder.cr(0) == "ctx.cr0");
+    CHECK(std::string(builder.ctr()) == "ctx.ctr");
+    CHECK(std::string(builder.xer()) == "ctx.xer");
+    CHECK(std::string(builder.reserved()) == "ctx.reserved");
+
+    CHECK_FALSE(locals.r[14]);
+    CHECK_FALSE(locals.f[14]);
+    CHECK_FALSE(locals.v[14]);
+    CHECK_FALSE(locals.cr[0]);
+    CHECK_FALSE(locals.ctr);
+    CHECK_FALSE(locals.xer);
+    CHECK_FALSE(locals.reserved);
+
+    CHECK(std::string(builder.temp()) == "temp");
+    CHECK(std::string(builder.v_temp()) == "vTemp");
+    CHECK(std::string(builder.env()) == "env");
+    CHECK(std::string(builder.ea()) == "ea");
+    CHECK(locals.temp);
+    CHECK(locals.v_temp);
+    CHECK(locals.env);
+    CHECK(locals.ea);
   }
 }
