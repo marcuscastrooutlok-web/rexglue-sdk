@@ -56,6 +56,11 @@ struct EmitContext {
   /// per-file declaration header, so a missed name is a compile error.
   std::unordered_set<std::string>* referenced = nullptr;
 
+  /// Keep architectural PPC registers in PPCContext instead of C++ locals.
+  /// Required when generated execution may resume at a different guest PC.
+  /// Defaults to false to preserve existing code generation output.
+  bool contextBackedRegisters = false;
+
   void reference(std::string_view name) const {
     if (referenced)
       referenced->emplace(name);
