@@ -26,6 +26,7 @@
 
 #include <rex/codegen/codegen_context.h>
 #include <rex/codegen/codegen_writer.h>
+#include "codegen/builders/builder_context.h"
 #include <rex/codegen/ppc/branch_transfer.h>
 #include <rex/codegen/test_support.h>
 
@@ -377,4 +378,12 @@ TEST_CASE("PPC branch transfer model preserves b and bc semantics",
     CHECK(transfer.writesLr);
     CHECK(transfer.lrValue == cia + 4);
   }
+}
+
+TEST_CASE("Context-backed registers override local register localization",
+          "[codegen][registers]") {
+  CHECK(ShouldLocalizeRegister(false, true));
+  CHECK_FALSE(ShouldLocalizeRegister(true, true));
+  CHECK_FALSE(ShouldLocalizeRegister(false, false));
+  CHECK_FALSE(ShouldLocalizeRegister(true, false));
 }
