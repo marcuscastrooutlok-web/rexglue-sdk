@@ -381,7 +381,7 @@ TEST_CASE("PPC branch transfer model preserves b and bc semantics",
 }
 
 TEST_CASE("Context-backed registers override local register localization",
-    "[codegen][registers]") {
+          "[codegen][registers]") {
   CHECK(ShouldLocalizeRegister(false, true));
   CHECK_FALSE(ShouldLocalizeRegister(true, true));
   CHECK_FALSE(ShouldLocalizeRegister(false, false));
