@@ -25,8 +25,7 @@ namespace rex::codegen {
 
 /// Local architectural registers are unsafe when execution may resume at another
 /// guest PC; context-backed storage always takes precedence.
-constexpr bool ShouldLocalizeRegister(bool contextBackedRegisters,
-                                      bool localizationRequested) {
+constexpr bool ShouldLocalizeRegister(bool contextBackedRegisters, bool localizationRequested) {
   return !contextBackedRegisters && localizationRequested;
 }
 
