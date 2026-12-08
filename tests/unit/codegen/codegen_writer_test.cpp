@@ -24,10 +24,6 @@
 #include <string>
 #include <vector>
 
-#include "codegen/builders/builder_context.h"
-
-#include <ppc.h>
-
 #include <rex/codegen/codegen_context.h>
 #include <rex/codegen/codegen_writer.h>
 #include <rex/codegen/ppc/branch_transfer.h>
