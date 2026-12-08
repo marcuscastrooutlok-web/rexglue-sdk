@@ -378,4 +378,3 @@ TEST_CASE("PPC branch transfer model preserves b and bc semantics",
     CHECK(transfer.lrValue == cia + 4);
   }
 }
-
