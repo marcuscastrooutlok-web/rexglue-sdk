@@ -50,11 +50,10 @@ bool BuilderContext::localizeNonVolatiles() const {
 
 std::string BuilderContext::r(size_t index) {
   const auto& cfg = config();
-  if (ShouldLocalizeRegister(
-          emitCtx.contextBackedRegisters,
-          (cfg.nonArgumentRegistersAsLocalVariables &&
-           (index == 0 || index == 2 || index == 11 || index == 12)) ||
-              (localizeNonVolatiles() && index >= 14))) {
+  if (ShouldLocalizeRegister(emitCtx.contextBackedRegisters,
+                             (cfg.nonArgumentRegistersAsLocalVariables &&
+                              (index == 0 || index == 2 || index == 11 || index == 12)) ||
+                                 (localizeNonVolatiles() && index >= 14))) {
     locals.r[index] = true;
     return fmt::format("r{}", index);
   }
@@ -86,7 +85,8 @@ std::string BuilderContext::v(size_t index) {
 }
 
 std::string BuilderContext::cr(size_t index) {
-  if (ShouldLocalizeRegister(emitCtx.contextBackedRegisters, config().crRegistersAsLocalVariables)) {
+  if (ShouldLocalizeRegister(emitCtx.contextBackedRegisters,
+                             config().crRegistersAsLocalVariables)) {
     locals.cr[index] = true;
     return fmt::format("cr{}", index);
   }
@@ -110,7 +110,8 @@ const char* BuilderContext::xer() {
 }
 
 const char* BuilderContext::reserved() {
-  if (ShouldLocalizeRegister(emitCtx.contextBackedRegisters, config().reservedRegisterAsLocalVariable)) {
+  if (ShouldLocalizeRegister(emitCtx.contextBackedRegisters,
+                             config().reservedRegisterAsLocalVariable)) {
     locals.reserved = true;
     return "reserved";
   }
