@@ -247,6 +247,7 @@ bool CodegenWriter::write(bool force) {
   // Build EmitContext -- resolver is now properly connected
   EmitContext emitCtx{binary(), config(), graph(),
                       static_cast<uint32_t>(analysisState().entryPoint), nullptr};
+  emitCtx.contextBackedRegisters = config().contextBackedRegisters;
   if (runtime_)
     emitCtx.resolver = runtime_->export_resolver();
 
