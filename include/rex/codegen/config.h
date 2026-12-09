@@ -96,7 +96,7 @@ struct RecompilerConfig {
   bool crRegistersAsLocalVariables = false;
   bool nonArgumentRegistersAsLocalVariables = false;
   bool nonVolatileRegistersAsLocalVariables = false;
-  bool contextBackedRegisters = false;  ///< Keep architectural PPC registers in PPCContext
+  bool contextBackedRegisters = false;        ///< Keep architectural PPC registers in PPCContext
   bool generateExceptionHandlers = false;  ///< Generate SEH exception handler wrappers
 
   // === Analysis tuning (optional) ===
