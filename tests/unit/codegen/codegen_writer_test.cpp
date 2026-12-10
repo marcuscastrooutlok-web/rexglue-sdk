@@ -61,9 +61,17 @@ struct WriterFixture {
   TestModule module;
   std::optional<CodegenContext> ctx;
 
-  explicit WriterFixture(std::string_view name, uint32_t functionCount = kFunctionCount)
+  explicit WriterFixture(std::string_view name, uint32_t functionCount = kFunctionCount,
+                         bool contextBackedRegisters = false, bool useRegisterInstruction = false)
       : root(fs::temp_directory_path() / "rexglue_writer_test" / fs::path(name)),
         data(MakeBlrBinary(functionCount)) {
+    if (useRegisterInstruction) {
+      // addi r11, r0, 0x1234: exercises a GPR accessor in emitted code.
+      data[0] = 0x39;
+      data[1] = 0x60;
+      data[2] = 0x12;
+      data[3] = 0x34;
+    }
     fs::remove_all(root);
     fs::create_directories(root);
 
@@ -72,6 +80,8 @@ struct WriterFixture {
     RecompilerConfig config;
     config.projectName = "testproj";
     config.outDirectoryPath = "generated";
+    config.contextBackedRegisters = contextBackedRegisters;
+    config.nonArgumentRegistersAsLocalVariables = true;
 
     ctx.emplace(CodegenContext::Create(BinaryView::fromModule(module), std::move(config)));
     ctx->setConfigDir(root);
@@ -394,6 +404,23 @@ TEST_CASE("Context-backed register option is loaded from TOML", "[codegen][confi
   disabled.insert("context_backed_registers", false);
   REQUIRE(config.LoadFromTable(disabled, fs::temp_directory_path()));
   CHECK_FALSE(config.contextBackedRegisters);
+}
+
+TEST_CASE("Context-backed codegen emits architectural GPR accesses through PPCContext",
+          "[codegen][registers]") {
+  WriterFixture fx("context_backed_output", kFunctionCount, true, true);
+
+  CodegenWriter writer(*fx.ctx);
+  REQUIRE(writer.write(false));
+
+  std::string emitted;
+  for (const auto& entry : fs::directory_iterator(fx.outputDir())) {
+    if (entry.path().extension() == ".cpp")
+      emitted += ReadAll(entry.path());
+  }
+
+  CHECK(emitted.find("ctx.r11") != std::string::npos);
+  CHECK(emitted.find("r11 =") == std::string::npos);
 }
 
 TEST_CASE("Context-backed registers use PPCContext", "[codegen][registers]") {
