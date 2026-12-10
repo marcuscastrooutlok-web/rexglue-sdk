@@ -380,6 +380,22 @@ TEST_CASE("PPC branch transfer model preserves b and bc semantics",
   }
 }
 
+TEST_CASE("Context-backed register option is loaded from TOML", "[codegen][config]") {
+  RecompilerConfig config;
+  CHECK_FALSE(config.contextBackedRegisters);
+
+  toml::table enabled;
+  enabled.insert("file_path", "test.xex");
+  enabled.insert("context_backed_registers", true);
+  REQUIRE(config.LoadFromTable(enabled, fs::temp_directory_path()));
+  CHECK(config.contextBackedRegisters);
+
+  toml::table disabled;
+  disabled.insert("context_backed_registers", false);
+  REQUIRE(config.LoadFromTable(disabled, fs::temp_directory_path()));
+  CHECK_FALSE(config.contextBackedRegisters);
+}
+
 TEST_CASE("Context-backed registers use PPCContext", "[codegen][registers]") {
   CHECK(ShouldLocalizeRegister(false, true));
   CHECK_FALSE(ShouldLocalizeRegister(true, true));
