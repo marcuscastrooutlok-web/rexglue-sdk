@@ -41,18 +41,16 @@ constexpr bool ShouldLocalizeGpr(bool contextBacked, bool nonArgument, bool nonV
 
 constexpr bool ShouldLocalizeFpr(bool contextBacked, bool nonArgument, bool nonVolatile,
                                  bool sharesRegisters, size_t index) {
-  const bool requested =
-      (nonArgument && index == 0) ||
-      (nonVolatile && !sharesRegisters && index >= 14 && index < 32);
+  const bool requested = (nonArgument && index == 0) ||
+                        (nonVolatile && !sharesRegisters && index >= 14 && index < 32);
   return ShouldLocalizeRegister(contextBacked, requested);
 }
 
 constexpr bool ShouldLocalizeVmx(bool contextBacked, bool nonArgument, bool nonVolatile,
                                  bool sharesRegisters, size_t index) {
-  const bool requested =
-      (nonArgument && index >= 32 && index <= 63) ||
-      (nonVolatile && !sharesRegisters &&
-       ((index >= 14 && index <= 31) || (index >= 64 && index <= 127)));
+  const bool requested = (nonArgument && index >= 32 && index <= 63) ||
+                        (nonVolatile && !sharesRegisters &&
+                         ((index >= 14 && index <= 31) || (index >= 64 && index <= 127)));
   return ShouldLocalizeRegister(contextBacked, requested);
 }
 
