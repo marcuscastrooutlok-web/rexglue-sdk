@@ -71,7 +71,7 @@ std::string BuilderContext::f(size_t index) {
 std::string BuilderContext::v(size_t index) {
   const auto& cfg = config();
   if (ShouldLocalizeVmx(emitCtx.contextBackedRegisters, cfg.nonArgumentRegistersAsLocalVariables,
-                         localizeNonVolatiles(), fn.sharesRegisters(), index)) {
+                        localizeNonVolatiles(), fn.sharesRegisters(), index)) {
     locals.v[index] = true;
     return fmt::format("v{}", index);
   }
