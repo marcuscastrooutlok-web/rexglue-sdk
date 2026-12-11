@@ -29,6 +29,33 @@ constexpr bool ShouldLocalizeRegister(bool contextBackedRegisters, bool localiza
   return !contextBackedRegisters && localizationRequested;
 }
 
+// Keep the register-class policy in pure helpers so it can be tested without
+// constructing ppc_insn (which is intentionally incomplete in this target).
+constexpr bool ShouldLocalizeGpr(bool contextBacked, bool nonArgument, bool nonVolatile,
+                                 bool sharesRegisters, size_t index) {
+  const bool requested =
+      (nonArgument && (index == 0 || index == 2 || index == 11 || index == 12)) ||
+      (nonVolatile && !sharesRegisters && index >= 14 && index < 32);
+  return ShouldLocalizeRegister(contextBacked, requested);
+}
+
+constexpr bool ShouldLocalizeFpr(bool contextBacked, bool nonArgument, bool nonVolatile,
+                                 bool sharesRegisters, size_t index) {
+  const bool requested =
+      (nonArgument && index == 0) ||
+      (nonVolatile && !sharesRegisters && index >= 14 && index < 32);
+  return ShouldLocalizeRegister(contextBacked, requested);
+}
+
+constexpr bool ShouldLocalizeVmx(bool contextBacked, bool nonArgument, bool nonVolatile,
+                                 bool sharesRegisters, size_t index) {
+  const bool requested =
+      (nonArgument && index >= 32 && index <= 63) ||
+      (nonVolatile && !sharesRegisters &&
+       ((index >= 14 && index <= 31) || (index >= 64 && index <= 127)));
+  return ShouldLocalizeRegister(contextBacked, requested);
+}
+
 class FunctionNode;
 
 struct RecompilerLocalVariables {
