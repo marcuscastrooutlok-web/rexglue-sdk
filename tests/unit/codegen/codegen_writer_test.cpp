@@ -429,3 +429,31 @@ TEST_CASE("Context-backed registers use PPCContext", "[codegen][registers]") {
   CHECK_FALSE(ShouldLocalizeRegister(false, false));
   CHECK_FALSE(ShouldLocalizeRegister(true, false));
 }
+
+TEST_CASE("Context-backed register policy covers architectural register classes",
+          "[codegen][registers]") {
+  // GPR policy: argument/scratch localization and non-volatile localization.
+  CHECK(ShouldLocalizeGpr(false, true, false, false, 11));
+  CHECK_FALSE(ShouldLocalizeGpr(false, true, false, false, 10));
+  CHECK(ShouldLocalizeGpr(false, false, true, false, 14));
+  CHECK_FALSE(ShouldLocalizeGpr(false, false, true, true, 14));
+  CHECK_FALSE(ShouldLocalizeGpr(true, true, true, false, 11));
+
+  // FPR policy.
+  CHECK(ShouldLocalizeFpr(false, true, false, false, 0));
+  CHECK_FALSE(ShouldLocalizeFpr(false, true, false, false, 1));
+  CHECK(ShouldLocalizeFpr(false, false, true, false, 14));
+  CHECK_FALSE(ShouldLocalizeFpr(true, true, true, false, 14));
+
+  // VMX128 policy includes the extended non-volatile range.
+  CHECK(ShouldLocalizeVmx(false, true, false, false, 32));
+  CHECK_FALSE(ShouldLocalizeVmx(false, true, false, false, 31));
+  CHECK(ShouldLocalizeVmx(false, false, true, false, 14));
+  CHECK(ShouldLocalizeVmx(false, false, true, false, 64));
+  CHECK_FALSE(ShouldLocalizeVmx(false, false, true, false, 128));
+  CHECK_FALSE(ShouldLocalizeVmx(true, true, true, false, 32));
+
+  // CR, CTR, XER and reservation share the same context-backed override.
+  CHECK(ShouldLocalizeRegister(false, true));
+  CHECK_FALSE(ShouldLocalizeRegister(true, true));
+}
