@@ -278,3 +278,41 @@ TEST_CASE("PPCContext: restoring a zeroed fpscr leaves host FP exception masks i
   CHECK((ctx.fpscr.getcsr() & ~kGuestMask) == (host_before & ~kGuestMask));
   CHECK(ctx.fpscr.csr == ctx.fpscr.getcsr());
 }
+
+
+TEST_CASE("ThreadState: PPC execution frame scopes nest and restore the parent",
+          "[runtime][context][frames]") {
+  auto& memory = GetTestMemory();
+  rex::runtime::ThreadState thread_state(2, 0x71000000u, 0x61000000u, &memory);
+  auto* base_context = thread_state.context();
+  base_context->r14.u64 = 0x14141414;
+  REQUIRE(thread_state.active_context() == nullptr);
+
+  rex::runtime::PPCExecutionFrame parent{};
+  parent.guest_pc = 0x82001000u;
+  parent.context.r14.u64 = 0xAAAAAAAA;
+  {
+    rex::runtime::PPCExecutionFrameScope parent_scope(&thread_state, &parent);
+    CHECK(thread_state.active_frame() == &parent);
+    CHECK(thread_state.active_context() == &parent.context);
+    CHECK(thread_state.active_context()->r14.u64 == 0xAAAAAAAA);
+    CHECK(thread_state.context() == base_context);
+    CHECK(thread_state.context()->r14.u64 == 0x14141414);
+
+    rex::runtime::PPCExecutionFrame callback{};
+    callback.guest_pc = 0x83002000u;
+    callback.context.r14.u64 = 0xBBBBBBBB;
+    {
+      rex::runtime::PPCExecutionFrameScope callback_scope(&thread_state, &callback);
+      CHECK(thread_state.active_frame() == &callback);
+      CHECK(rex::runtime::active_ppc_context() == &callback.context);
+    }
+    CHECK(thread_state.active_frame() == &parent);
+    CHECK(rex::runtime::active_ppc_context() == &parent.context);
+  }
+
+  CHECK(thread_state.active_frame() == nullptr);
+  CHECK(rex::runtime::active_ppc_context() == nullptr);
+  CHECK(thread_state.context() == base_context);
+  CHECK(thread_state.context()->r14.u64 == 0x14141414);
+}
