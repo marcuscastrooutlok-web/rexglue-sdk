@@ -40,9 +40,32 @@ ThreadState::ThreadState(uint32_t thread_id, uint32_t stack_base, uint32_t pcr_a
 }
 
 ThreadState::~ThreadState() {
+  assert(execution_frames_.empty() && "ThreadState destroyed with active PPC frames");
   if (thread_state_ == this) {
     thread_state_ = nullptr;
   }
+}
+
+void ThreadState::PushExecutionFrame(PPCExecutionFrame* frame) {
+  assert(frame && "cannot activate a null PPC execution frame");
+  execution_frames_.push_back(frame);
+}
+
+void ThreadState::PopExecutionFrame(PPCExecutionFrame* frame) {
+  assert(!execution_frames_.empty() && execution_frames_.back() == frame &&
+         "PPC execution frames must be popped in LIFO order");
+  execution_frames_.pop_back();
+}
+
+PPCExecutionFrameScope::PPCExecutionFrameScope(ThreadState* thread_state,
+                                               PPCExecutionFrame* frame)
+    : thread_state_(thread_state), frame_(frame) {
+  assert(thread_state_ && "PPC execution frame requires a ThreadState");
+  thread_state_->PushExecutionFrame(frame_);
+}
+
+PPCExecutionFrameScope::~PPCExecutionFrameScope() {
+  thread_state_->PopExecutionFrame(frame_);
 }
 
 void ThreadState::Bind(ThreadState* thread_state) {
