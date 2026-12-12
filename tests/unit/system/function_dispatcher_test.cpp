@@ -284,6 +284,7 @@ TEST_CASE("ThreadState: PPC execution frame scopes nest and restore the parent",
           "[runtime][context][frames]") {
   auto& memory = GetTestMemory();
   rex::runtime::ThreadState thread_state(2, 0x71000000u, 0x61000000u, &memory);
+  rex::runtime::ThreadState::Bind(&thread_state);
   auto* base_context = thread_state.context();
   base_context->r14.u64 = 0x14141414;
   REQUIRE(thread_state.active_context() == nullptr);
@@ -315,4 +316,5 @@ TEST_CASE("ThreadState: PPC execution frame scopes nest and restore the parent",
   CHECK(rex::runtime::active_ppc_context() == nullptr);
   CHECK(thread_state.context() == base_context);
   CHECK(thread_state.context()->r14.u64 == 0x14141414);
+  rex::runtime::ThreadState::Bind(nullptr);
 }
