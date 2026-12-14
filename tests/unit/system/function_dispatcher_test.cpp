@@ -279,7 +279,6 @@ TEST_CASE("PPCContext: restoring a zeroed fpscr leaves host FP exception masks i
   CHECK(ctx.fpscr.csr == ctx.fpscr.getcsr());
 }
 
-
 TEST_CASE("ThreadState: PPC execution frame scopes nest and restore the parent",
           "[runtime][context][frames]") {
   auto& memory = GetTestMemory();
