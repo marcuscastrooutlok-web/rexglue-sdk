@@ -57,8 +57,7 @@ void ThreadState::PopExecutionFrame(PPCExecutionFrame* frame) {
   execution_frames_.pop_back();
 }
 
-PPCExecutionFrameScope::PPCExecutionFrameScope(ThreadState* thread_state,
-                                               PPCExecutionFrame* frame)
+PPCExecutionFrameScope::PPCExecutionFrameScope(ThreadState* thread_state, PPCExecutionFrame* frame)
     : thread_state_(thread_state), frame_(frame) {
   assert(thread_state_ && "PPC execution frame requires a ThreadState");
   thread_state_->PushExecutionFrame(frame_);
