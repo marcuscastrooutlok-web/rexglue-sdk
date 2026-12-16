@@ -40,8 +40,8 @@ void ReentrantFrameB(PPCContext& ctx, uint8_t*) {
 
 void ReentrantFrameA(PPCContext& ctx, uint8_t*) {
   CHECK(rex::runtime::active_ppc_context() == &ctx);
-  REQUIRE(g_reentrant_dispatcher->ExecuteFrameFunction(g_reentrant_thread_state, g_reentrant_frame_b,
-                                                       &ReentrantFrameB, 0x82002008u));
+  REQUIRE(g_reentrant_dispatcher->ExecuteFrameFunction(
+      g_reentrant_thread_state, g_reentrant_frame_b, &ReentrantFrameB, 0x82002008u));
   CHECK(rex::runtime::active_ppc_context() == &ctx);
   ctx.r3.u64 = 0xA0A;
 }
