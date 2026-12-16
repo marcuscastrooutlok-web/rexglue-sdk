@@ -74,6 +74,11 @@ class FunctionDispatcher : public IModuleRegistrar {
   uint64_t ExecuteTrap(ThreadState* thread_state, uint32_t address, uint64_t args[],
                        size_t arg_count);
 
+  // Invoke a legacy PPCFunc against an explicitly active execution frame.
+  // The frame remains caller-owned and its guest_pc is set to the continuation.
+  bool ExecuteFrameFunction(ThreadState* thread_state, PPCExecutionFrame* frame,
+                            ::PPCFunc* func, uint32_t continuation_pc);
+
   // Shared thunk region size per module.
   static constexpr uint32_t kThunkReserveSize = 0x10000;  // 64KB
 
