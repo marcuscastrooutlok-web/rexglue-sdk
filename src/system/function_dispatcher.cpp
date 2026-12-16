@@ -57,6 +57,26 @@ FunctionDispatcher::FunctionDispatcher(rex::memory::Memory* memory, ExportResolv
 
 FunctionDispatcher::~FunctionDispatcher() = default;
 
+bool FunctionDispatcher::ExecuteFrameFunction(ThreadState* thread_state, PPCExecutionFrame* frame,
+                                               ::PPCFunc* func, uint32_t continuation_pc) {
+  if (!thread_state || !frame || !func) {
+    return false;
+  }
+
+  struct ThreadStateBindingScope {
+    ThreadState* previous;
+    explicit ThreadStateBindingScope(ThreadState* current) : previous(ThreadState::Get()) {
+      ThreadState::Bind(current);
+    }
+    ~ThreadStateBindingScope() { ThreadState::Bind(previous); }
+  } binding_scope(thread_state);
+
+  frame->guest_pc = continuation_pc;
+  PPCExecutionFrameScope frame_scope(thread_state, frame);
+  func(frame->context, memory_->virtual_membase());
+  return true;
+}
+
 bool FunctionDispatcher::Execute(ThreadState* thread_state, uint32_t address) {
   SCOPE_profile_cpu_f("cpu");
   PROFILE_FUNCTION_DISPATCHED();
