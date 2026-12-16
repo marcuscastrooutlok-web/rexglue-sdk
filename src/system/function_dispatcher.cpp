@@ -57,9 +57,9 @@ FunctionDispatcher::FunctionDispatcher(rex::memory::Memory* memory, ExportResolv
 
 FunctionDispatcher::~FunctionDispatcher() = default;
 
-bool FunctionDispatcher::ExecuteFrameFunction(ThreadState* thread_state,
-                                              PPCExecutionFrame* frame, ::PPCFunc* func,
-                                              uint32_t continuation_pc) {
+bool FunctionDispatcher::ExecuteFrameFunction(
+    ThreadState* thread_state, PPCExecutionFrame* frame, ::PPCFunc* func,
+    uint32_t continuation_pc) {
   if (!thread_state || !frame || !func) {
     return false;
   }
