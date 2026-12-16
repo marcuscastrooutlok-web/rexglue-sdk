@@ -27,6 +27,16 @@ using rex::testing::GetTestMemory;
 
 void DummyFn(PPCContext&, uint8_t*) {}
 
+PPCContext* g_expected_frame_context = nullptr;
+PPCContext* g_expected_base_context = nullptr;
+
+void FrameImportFn(PPCContext& ctx, uint8_t*) {
+  CHECK(&ctx == g_expected_frame_context);
+  CHECK(rex::runtime::active_ppc_context() == g_expected_frame_context);
+  CHECK(rex::runtime::current_ppc_context() == g_expected_base_context);
+  ctx.r3.u64 = 0xA11CE;
+}
+
 }  // namespace
 
 TEST_CASE("FunctionDispatcher: caller_address routes thunk to caller's module pool",
@@ -316,4 +326,30 @@ TEST_CASE("ThreadState: PPC execution frame scopes nest and restore the parent",
   CHECK(thread_state.context() == base_context);
   CHECK(thread_state.context()->r14.u64 == 0x14141414);
   rex::runtime::ThreadState::Bind(nullptr);
+}
+
+TEST_CASE("FunctionDispatcher: frame import uses frame context and preserves base context",
+          "[runtime][dispatcher][frames]") {
+  auto& memory = GetTestMemory();
+  rex::runtime::ExportResolver resolver;
+  rex::runtime::FunctionDispatcher dispatcher(&memory, &resolver);
+  rex::runtime::ThreadState thread_state(3, 0x72000000u, 0x62000000u, &memory);
+
+  auto* base_context = thread_state.context();
+  base_context->r3.u64 = 0xBACE;
+  rex::runtime::PPCExecutionFrame frame{};
+  frame.context.r3.u64 = 0x1234;
+  g_expected_frame_context = &frame.context;
+  g_expected_base_context = base_context;
+
+  REQUIRE(dispatcher.ExecuteFrameFunction(&thread_state, &frame, &FrameImportFn, 0x82001004u));
+  CHECK(frame.guest_pc == 0x82001004u);
+  CHECK(frame.context.r3.u64 == 0xA11CE);
+  CHECK(thread_state.active_frame() == nullptr);
+  CHECK(thread_state.context() == base_context);
+  CHECK(base_context->r3.u64 == 0xBACE);
+  CHECK(rex::runtime::ThreadState::Get() == nullptr);
+
+  g_expected_frame_context = nullptr;
+  g_expected_base_context = nullptr;
 }
