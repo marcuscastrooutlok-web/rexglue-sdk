@@ -29,6 +29,22 @@ void DummyFn(PPCContext&, uint8_t*) {}
 
 PPCContext* g_expected_frame_context = nullptr;
 PPCContext* g_expected_base_context = nullptr;
+FunctionDispatcher* g_reentrant_dispatcher = nullptr;
+ThreadState* g_reentrant_thread_state = nullptr;
+PPCExecutionFrame* g_reentrant_frame_b = nullptr;
+
+void ReentrantFrameB(PPCContext& ctx, uint8_t*) {
+  CHECK(rex::runtime::active_ppc_context() == &ctx);
+  ctx.r4.u64 = 0xB0B;
+}
+
+void ReentrantFrameA(PPCContext& ctx, uint8_t*) {
+  CHECK(rex::runtime::active_ppc_context() == &ctx);
+  REQUIRE(g_reentrant_dispatcher->ExecuteFrameFunction(g_reentrant_thread_state, g_reentrant_frame_b,
+                                                       &ReentrantFrameB, 0x82002008u));
+  CHECK(rex::runtime::active_ppc_context() == &ctx);
+  ctx.r3.u64 = 0xA0A;
+}
 
 void FrameImportFn(PPCContext& ctx, uint8_t*) {
   CHECK(&ctx == g_expected_frame_context);
@@ -352,4 +368,32 @@ TEST_CASE("FunctionDispatcher: frame import uses frame context and preserves bas
 
   g_expected_frame_context = nullptr;
   g_expected_base_context = nullptr;
+}
+
+
+TEST_CASE("FunctionDispatcher: reentrant frame import restores parent frame",
+          "[runtime][dispatcher][frames]") {
+  auto& memory = GetTestMemory();
+  rex::runtime::ExportResolver resolver;
+  rex::runtime::FunctionDispatcher dispatcher(&memory, &resolver);
+  rex::runtime::ThreadState thread_state(4, 0x73000000u, 0x63000000u, &memory);
+  rex::runtime::PPCExecutionFrame frame_a{};
+  rex::runtime::PPCExecutionFrame frame_b{};
+  frame_a.context.r3.u64 = 0xA;
+  frame_b.context.r4.u64 = 0xB;
+  g_reentrant_dispatcher = &dispatcher;
+  g_reentrant_thread_state = &thread_state;
+  g_reentrant_frame_b = &frame_b;
+
+  REQUIRE(dispatcher.ExecuteFrameFunction(&thread_state, &frame_a, &ReentrantFrameA, 0x82001004u));
+  CHECK(frame_a.guest_pc == 0x82001004u);
+  CHECK(frame_b.guest_pc == 0x82002008u);
+  CHECK(frame_a.context.r3.u64 == 0xA0A);
+  CHECK(frame_b.context.r4.u64 == 0xB0B);
+  CHECK(thread_state.active_frame() == nullptr);
+  CHECK(rex::runtime::ThreadState::Get() == nullptr);
+
+  g_reentrant_dispatcher = nullptr;
+  g_reentrant_thread_state = nullptr;
+  g_reentrant_frame_b = nullptr;
 }
