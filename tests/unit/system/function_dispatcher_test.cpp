@@ -29,9 +29,9 @@ void DummyFn(PPCContext&, uint8_t*) {}
 
 PPCContext* g_expected_frame_context = nullptr;
 PPCContext* g_expected_base_context = nullptr;
-FunctionDispatcher* g_reentrant_dispatcher = nullptr;
-ThreadState* g_reentrant_thread_state = nullptr;
-PPCExecutionFrame* g_reentrant_frame_b = nullptr;
+rex::runtime::FunctionDispatcher* g_reentrant_dispatcher = nullptr;
+rex::runtime::ThreadState* g_reentrant_thread_state = nullptr;
+rex::runtime::PPCExecutionFrame* g_reentrant_frame_b = nullptr;
 
 void ReentrantFrameB(PPCContext& ctx, uint8_t*) {
   CHECK(rex::runtime::active_ppc_context() == &ctx);
@@ -40,8 +40,9 @@ void ReentrantFrameB(PPCContext& ctx, uint8_t*) {
 
 void ReentrantFrameA(PPCContext& ctx, uint8_t*) {
   CHECK(rex::runtime::active_ppc_context() == &ctx);
-  REQUIRE(g_reentrant_dispatcher->ExecuteFrameFunction(
-      g_reentrant_thread_state, g_reentrant_frame_b, &ReentrantFrameB, 0x82002008u));
+  REQUIRE(g_reentrant_dispatcher->ExecuteFrameFunction(g_reentrant_thread_state,
+                                                       g_reentrant_frame_b,
+                                                       &ReentrantFrameB, 0x82002008u));
   CHECK(rex::runtime::active_ppc_context() == &ctx);
   ctx.r3.u64 = 0xA0A;
 }
@@ -369,7 +370,6 @@ TEST_CASE("FunctionDispatcher: frame import uses frame context and preserves bas
   g_expected_frame_context = nullptr;
   g_expected_base_context = nullptr;
 }
-
 
 TEST_CASE("FunctionDispatcher: reentrant frame import restores parent frame",
           "[runtime][dispatcher][frames]") {
